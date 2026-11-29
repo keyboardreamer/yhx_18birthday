@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#174f82">
+<title>Squid Bird · YHX 18th Birthday</title>
+<style>
+:root{--navy:#123d65;--blue:#174f82;--sky:#81c9ed;--ice:#dff8ff;--cyan:#a8e9ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px 12px;background:radial-gradient(circle at 20% 10%,#d7f5ff,#78bde5 55%,#376e9b);color:#eafaff;font-family:"Courier New",monospace}
+.shell{width:min(100%,560px);text-align:center}
+.topline,.bottomline{display:flex;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:1px;margin:0 auto 10px;max-width:480px;text-shadow:1px 2px #174f82}
+.bottomline{margin:12px auto 0;opacity:.8}
+h1{font-size:clamp(18px,5vw,25px);margin:0 0 8px;color:#fff;text-shadow:3px 3px #28618e;letter-spacing:2px}
+.subtitle{font-size:11px;margin-bottom:14px;color:#e4f8ff}
+.stage{position:relative;width:100%;max-width:480px;margin:auto;border:4px solid #dff8ff;border-radius:7px;overflow:hidden;background:#81c9ed;box-shadow:0 8px 0 #174f82,0 15px 30px #123d6540}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#123d65b8}
+.hidden{display:none!important}
+.panel{width:min(100%,330px);padding:20px 17px;background:#164d7b;border:3px solid #a8e9ff;box-shadow:0 6px 0 #103657;text-align:center}
+.panel .emoji{font-size:43px;margin-bottom:6px}
+.panel h2{font-size:21px;margin:5px 0 10px;letter-spacing:1px}
+.panel p{font-size:13px;line-height:1.8;margin:8px 0 17px;color:#e4f8ff}
+button{font-family:inherit;font-size:14px;font-weight:bold;letter-spacing:1px;color:#164e78;background:#b3ecff;border:3px solid #e5faff;padding:12px 20px;box-shadow:0 4px 0 #28618e;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #28618e}
+.mainbtn{width:100%}
+#fly{width:100%;max-width:480px;margin:17px auto 0}
+.hint{font-size:10px;opacity:.75;margin-top:12px}
+@media(max-height:760px){body{align-items:flex-start}.shell{padding-top:4px}.subtitle{margin-bottom:8px}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <h1>🦑 SQUID BIRD</h1>
+  <div class="subtitle">YHX 18TH BIRTHDAY EDITION · PIXEL QUEST</div>
+  <div class="topline"><span>★ BIRTHDAY QUEST</span><span id="score">SCORE: 0 / 10</span></div>
+  <div class="stage">
+    <canvas id="game" width="480" height="640" aria-label="Squid Bird pixel game"></canvas>
+    <section id="intro" class="overlay">
+      <div class="panel">
+        <div class="emoji">🦑🎂</div>
+        <h2>READY, SQUIDDY?</h2>
+        <p>帮助浅蓝色小鱿鱼穿越障碍！<br>小心别撞到水管，抵达终点解锁生日惊喜。</p>
+        <button id="start" class="mainbtn">START GAME ▶</button>
+        <div class="hint">SPACE / CLICK / TAP TO FLY</div>
+      </div>
+    </section>
+    <section id="result" class="overlay hidden">
+      <div class="panel">
+        <div id="resultIcon" class="emoji">🎂</div>
+        <h2 id="resultTitle">LEVEL CLEAR!</h2>
+        <p id="resultMessage"></p>
+        <button id="retry" class="mainbtn">PLAY AGAIN ↻</button>
+      </div>
+    </section>
+  </div>
+  <button id="fly">TAP TO FLY ↑</button>
+  <div class="bottomline"><span>10 GATES TO CLEAR</span><span>CHEESECAKE EDITION</span></div>
+  <div class="hint">点击画面 / 按空格 / 点击按钮，让小鱿鱼向上飞</div>
+</main>
+<script>
+(() => {
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=480,H=640,GROUND=560,TARGET=10;
+const $=id=>document.getElementById(id);
+const comments=['Hoey','Yeoh姐','计66冰雪女王','小昱春','我又不是不认路','sheep can heart','黄子老婆','古筝女神'];
+const endings=['杨慧欣觉得好垃圾','好菜噶','略略略'];
+let state='ready',score=0,frame=0,last=0,raf=0,pipes=[],particles=[],danmus=[],ending='';
+let bird={x:110,y:300,vy:0,rot:0};
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function text(t,x,y,size,color,align='center'){
+ ctx.font=`bold ${size}px "Courier New",monospace`;ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(t,x,y);
+}
+function cheesecake(x,y,s=1){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ // plate and golden sponge
+ rect(-29,22,60,5,'#e9faff');rect(-23,17,48,5,'#fff');
+ rect(-21,-1,43,19,'#eebd58');rect(-21,5,43,5,'#ffe5a4');
+ rect(-17,10,35,5,'#c9873c');rect(-21,17,43,4,'#fff3d4');
+ // creamy topping and strawberry
+ rect(-21,-6,43,9,'#fff0d0');rect(-17,-10,35,5,'#fff9e9');
+ rect(-14,-3,5,8,'#ffb6c9');rect(0,-3,5,8,'#ffb6c9');rect(14,-3,5,8,'#ffb6c9');
+ rect(-7,-18,14,9,'#ffdb75');rect(-3,-24,6,7,'#ff9d72');rect(-2,-29,4,5,'#fff5b3');
+ ctx.restore();
+}
+function background(){
+ rect(0,0,W,H,'#81c9ed');
+ // distant pixel clouds
+ for(let i=0;i<8;i++){
+  const x=(i*83-frame*.3%570+570)%570-30,y=60+(i*79)%390;
+  rect(x,y,37,8,'#d9f5ff');rect(x+8,y-8,23,8,'#d9f5ff');rect(x+17,y+8,19,7,'#d9f5ff');
+ }
+ // subtle sky details
+ for(let i=0;i<10;i++){let x=(i*61+frame*.18)%480;rect(x,180+(i*47)%280,3,3,'#b5e9fa')}
+ // ground
+ rect(0,GROUND,W,80,'#398fc1');rect(0,570,W,8,'#b4edff');
+ for(let x=0;x<W;x+=24){rect(x,584,12,4,'#5eb5d9');rect(x+10,612,12,4,'#5eb5d9')}
+ rect(0,628,W,12,'#174f82');for(let x=0;x<W;x+=32)rect(x,628,16,12,'#216b9d');
+ // cheesecake corner decorations
+ cheesecake(40,57,.78);cheesecake(437,545,.73);
+ text('✦',77,32,12,'#fff7b4');text('✦',405,582,13,'#fff7b4');
+}
+function squid(x,y){
+ ctx.save();ctx.translate(x,y);ctx.rotate(bird.rot);
+ const wig=Math.sin(frame*.18)*3;
+ // tentacles
+ rect(-18,5,7,16,'#42a9d9');rect(-13,15+wig,6,13,'#42a9d9');
+ rect(-5,7,7,22,'#42a9d9');rect(2,9+wig,7,20,'#42a9d9');rect(10,5,7,17,'#42a9d9');
+ // body and head
+ rect(-19,-12,38,30,'#72d8f4');rect(-14,-20,28,12,'#72d8f4');
+ rect(-12,-25,24,8,'#a6edff');rect(-19,-7,5,18,'#40acd7');rect(14,-7,5,18,'#40acd7');
+ // eyes, cheeks and shine
+ rect(-10,-7,6,9,'#123d65');rect(5,-7,6,9,'#123d65');
+ rect(-8,-6,2,3,'#fff');rect(7,-6,2,3,'#fff');
+ rect(-16,3,5,3,'#e9a9d4');rect(12,3,5,3,'#e9a9d4');rect(-10,-17,8,3,'#e1fbff');
+ ctx.restore();
+}
+function birthdayHat(){
+ // little party hat attached to squid, used in victory scene
+ ctx.save();ctx.translate(110,275);
+ rect(-10,-20,20,5,'#ffdb75');rect(-7,-29,14,9,'#ff8fb6');
+ rect(-3,-37,6,8,'#fff2a3');rect(-2,-41,4,4,'#fff');
+ ctx.restore();
+}
+function addPipe(x){
+ const gap=rand(165,205),top=rand(95,285);
+ pipes.push({x,top,bottom:top+gap,passed:false});
+}
+function drawPipe(p){
+ rect(p.x,0,64,p.top-18,'#21699c');rect(p.x-7,p.top-30,78,30,'#54b6df');
+ rect(p.x+8,0,8,p.top-30,'#82dfff');rect(p.x+56,0,8,p.top-30,'#174f82');
+ rect(p.x,p.bottom+18,64,GROUND-p.bottom-18,'#21699c');
+ rect(p.x-7,p.bottom,78,30,'#54b6df');
+ rect(p.x+8,p.bottom+30,8,GROUND-p.bottom-30,'#82dfff');
+ rect(p.x+56,p.bottom+30,8,GROUND-p.bottom-30,'#174f82');
+}
+function spawnDanmu(){
+ const topLane=Math.random()<.5;
+ danmus.push({value:pick(comments),x:topLane?W+20:-180,y:topLane?rand(78,125):rand(505,535),speed:rand(1,1.7),dir:topLane?-1:1,alpha:rand(.34,.56),size:rand(10,13)});
+}
+function drawDanmus(){
+ for(let i=danmus.length-1;i>=0;i--){
+  const d=danmus[i];d.x+=d.dir*d.speed;
+  ctx.save();ctx.globalAlpha=d.alpha;text(d.value,d.x,d.y,d.size,'#fff');ctx.restore();
+  if((d.dir<0&&d.x<-200)||(d.dir>0&&d.x>W+200))danmus.splice(i,1);
+ }
+}
+function burst(x,y,n,colors){
+ for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-4,4),vy:rand(-6,2),life:rand(35,75),color:pick(colors),size:rand(3,7)});
+}
+function drawParticles(){
+ for(let i=particles.length-1;i>=0;i--){
+  const p=particles[i];rect(p.x,p.y,p.size,p.size,p.color);
+  p.x+=p.vx;p.y+=p.vy;p.vy+=.13;p.life--;
+  if(p.life<=0)particles.splice(i,1);
+ }
+}
+function poopEffect(){
+ const b=Math.sin(frame*.3)*3;
+ rect(192,379+b,96,35,'#814b2b');rect(202,350+b,76,33,'#9c6035');
+ rect(218,330+b,44,25,'#b98248');rect(228,313+b,24,20,'#c99b61');
+ rect(212,382+b,12,12,'#fff');rect(257,382+b,12,12,'#fff');
+ rect(215,385+b,6,7,'#123d65');rect(260,385+b,6,7,'#123d65');rect(226,403+b,27,4,'#5c3424');
+}
+function cabbageEffect(){
+ const b=Math.sin(frame*.3)*3;
+ rect(185,372,110,30,'#368b49');rect(195,344+b,90,48,'#54b85d');
+ rect(207,326+b,65,36,'#78d879');rect(220,312+b,38,30,'#a0e98c');
+ rect(201,351+b,12,28,'#d5f7a0');rect(267,350+b,12,29,'#d5f7a0');
+ rect(222,375+b,13,13,'#fff');rect(254,375+b,13,13,'#fff');
+ rect(226,379+b,6,7,'#174c68');rect(257,379+b,6,7,'#174c68');rect(234,401,15,4,'#fff0a1');
+}
+function guzhengEffect(){
+ rect(153,363,174,45,'#b46b38');rect(165,356,150,9,'#e6ae60');
+ rect(170,374,135,5,'#71422c');rect(170,383,135,4,'#e8b56e');
+ for(let i=0;i<10;i++){const x=170+i*14;rect(x,352,2,51,'#fff0bd');rect(x+3,350,4,6,'#e7bb72')}
+ rect(164,351,12,58,'#9a582f');rect(302,351,12,58,'#9a582f');rect(180,345,118,5,'#f3d5a0');
+ text('♪',165,315,25,'#fff4a8');text('♫',307,324,25,'#fff4a8');text('♪',238,292,27,'#fff');
+}
+function collision(){
+ if(bird.y-19<0||bird.y+19>GROUND)return true;
+ for(const p of pipes)if(bird.x+16>p.x-5&&bird.x-16<p.x+69&&(bird.y-15<p.top||bird.y+15>p.bottom))return true;
+ return false;
+}
+function finish(win){
+ if(state!=='playing')return;
+ state=win?'win':'lose';
+ if(win){burst(240,220,130,['#ffe17d','#ff9fcf','#a5f1ff','#fff','#73dc9b']);}
+ else{
+  ending=pick(endings);
+  const colors=ending===endings[0]?['#b98248','#814b2b']:ending===endings[1]?['#70d879','#b1ed8c']:['#f3d69a','#fff0bd','#ffdb75'];
+  burst(240,365,45,colors);
+ }
+ $('resultIcon').textContent=win?'🎂':ending===endings[0]?'💩':ending===endings[1]?'🥬':'🎵';
+ $('resultTitle').textContent=win?'LEVEL CLEAR!':'GAME OVER';
+ $('resultMessage').textContent=win?'🎉 yhx 18岁生日快乐！ 🎉\n愿你每天开心，永远闪闪发光！':ending;
+ $('retry').textContent=win?'PLAY AGAIN ↻':'再试一次 ↻';
+ $('result').classList.remove('hidden');render();
+}
+function drawEnding(){
+ if(state==='win'){
+  text('HAPPY BIRTHDAY!',240,105,23,'#fff');text('YHX 18',240,143,30,'#fff3a8');
+  // birthday squid with hat beside a big pixel cake
+  squid(110,300);birthdayHat();cheesecake(240,390,2.2);
+  text('🎉',155,260,24,'#fff');text('🎉',325,260,24,'#fff');
+  text('yhx 18岁生日快乐',240,500,18,'#fff');
+ }else if(state==='lose'){
+  text('OH NO...',240,190,27,'#fff');
+  if(ending===endings[0])poopEffect();
+  else if(ending===endings[1])cabbageEffect();
+  else guzhengEffect();
+  text(ending,240,465,ending.length>9?15:22,'#fff');
+ }
+}
+function render(){
+ background();for(const p of pipes)drawPipe(p);
+ if(state==='playing')drawDanmus();
+ squid(bird.x,bird.y);
+ if(state==='playing'||state==='ready')text('★ '+score+' / '+TARGET+' ★',240,535,18,'#fff');
+ if(state==='ready')text('GET READY!',240,510,16,'#174f82');
+ if(state==='playing')text('FLY LITTLE SQUID!',240,40,13,'#174f82');
+ if(state==='win'||state==='lose')drawEnding();
+ drawParticles();
+}
+function reset(){
+ cancelAnimationFrame(raf);score=0;frame=0;particles=[];danmus=[];pipes=[];
+ bird={x:110,y:300,vy:0,rot:0};addPipe(340);addPipe(590);
+ state='ready';ending='';$('score').textContent='SCORE: 0 / 10';
+ $('intro').classList.remove('hidden');$('result').classList.add('hidden');render();
+}
+function fly(){
+ if(state==='ready'){state='playing';$('intro').classList.add('hidden');last=performance.now();raf=requestAnimationFrame(loop)}
+ if(state==='playing')bird.vy=-5.8;
+}
+function loop(now){
+ if(state!=='playing')return;
+ const dt=Math.min((now-last)/16.67,2);last=now;frame+=dt;
+ bird.vy+=.29*dt;bird.y+=bird.vy*dt;bird.rot=Math.min(.65,Math.max(-.5,bird.vy*.1));
+ for(const p of pipes){
+  p.x-=2.5*dt;
+  if(!p.passed&&p.x+64<bird.x){
+   p.passed=true;score++;$('score').textContent=`SCORE: ${score} / ${TARGET}`;
+   if(score>=TARGET){finish(true);return}
+  }
+ }
+ if(pipes[pipes.length-1].x<245&&pipes.length<12)addPipe(510);
+ pipes=pipes.filter(p=>p.x>-90);
+ if(collision()){finish(false);return}
+ if(Math.random()<.014)spawnDanmu();
+ render();raf=requestAnimationFrame(loop);
+}
+$('start').addEventListener('click',fly);
+$('retry').addEventListener('click',()=>{reset();fly()});
+$('fly').addEventListener('click',fly);
+canvas.addEventListener('pointerdown',fly);
+window.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!e.repeat){e.preventDefault();fly()}
+});
+reset();
+})();
+</script>
+</body>
+</html>
